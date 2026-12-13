@@ -24,15 +24,20 @@ async def authorized(i):
     return False
 
 async def restore(member):
-    if member.voice and member.voice.mute:
+    if member.voice and (member.voice.mute or member.voice.deaf):
         try:
-            await member.edit(mute=False, reason="Owner-authorized voice protection")
+            changes = {}
+            if member.voice.mute:
+                changes["mute"] = False
+            if member.voice.deaf:
+                changes["deafen"] = False
+            await member.edit(**changes, reason="Owner-authorized voice protection")
         except discord.HTTPException:
             logging.exception("Unmute failed")
 
 @client.event
 async def on_voice_state_update(member, before, after):
-    if after.channel and after.mute and (not before.mute or before.channel != after.channel) and (member.guild.id, member.id) in protected:
+    if after.channel and (after.mute or after.deaf) and ((after.mute and not before.mute) or (after.deaf and not before.deaf) or before.channel != after.channel) and (member.guild.id, member.id) in protected:
         await restore(member)
 
 @tree.command(description="Voice-Schutz aktivieren")
