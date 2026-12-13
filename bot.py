@@ -1,4 +1,5 @@
 import os
+import asyncio
 import logging
 import discord
 from discord import app_commands
@@ -11,13 +12,6 @@ protected = set()
 
 class Bot(discord.Client):
     async def setup_hook(self):
-        app = web.Application()
-        async def health(request):
-            return web.Response(text="Online" if self.is_ready() else "Not ready", status=200 if self.is_ready() else 503)
-        app.router.add_get("/", health)
-        self.runner = web.AppRunner(app)
-        await self.runner.setup()
-        await web.TCPSite(self.runner, "0.0.0.0", int(os.getenv("PORT", "10000"))).start()
         await tree.sync()
 
 client = Bot(intents=intents)
@@ -69,4 +63,33 @@ async def protected_list(i: discord.Interaction):
     rows = [f"<@{u}>" for g, u in protected if g == i.guild_id]
     await i.response.send_message(("\n".join(rows) or "Keine Mitglieder.")[:1900], ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
-client.run(os.environ["DISCORD_TOKEN"])
+async def main():
+    app = web.Application()
+    async def health(request):
+        return web.Response(text="Online" if client.is_ready() else "Waiting for Discord", status=200 if client.is_ready() else 503)
+    async def live(request):
+        return web.Response(text="Process running")
+    app.router.add_get("/", health)
+    app.router.add_get("/live", live)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "0.0.0.0", int(os.getenv("PORT", "10000"))).start()
+    delay = 1800
+    try:
+        while True:
+            try:
+                await client.start(os.environ["DISCORD_TOKEN"])
+                break
+            except discord.HTTPException as exc:
+                if exc.status != 429:
+                    raise
+                logging.warning("Discord rate limit; waiting %s seconds", delay)
+                await client.close()
+                await asyncio.sleep(delay)
+                client.clear()
+                delay = min(delay * 2, 14400)
+    finally:
+        await client.close()
+        await runner.cleanup()
+
+asyncio.run(main())
