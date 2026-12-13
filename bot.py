@@ -18,9 +18,9 @@ client = Bot(intents=intents)
 tree = app_commands.CommandTree(client)
 
 async def authorized(i):
-    if i.guild and i.user.id == i.guild.owner_id:
+    if i.guild and (i.user.id == i.guild.owner_id or (isinstance(i.user, discord.Member) and any(role.id == 1516554204661940256 for role in i.user.roles))):
         return True
-    await i.response.send_message("Nur der Server-Owner darf den Schutz verwalten.", ephemeral=True)
+    await i.response.send_message("Nur der Server-Owner oder die freigegebene Co-Owner-Rolle darf den Schutz verwalten.", ephemeral=True)
     return False
 
 async def restore(member):
@@ -37,7 +37,6 @@ async def on_voice_state_update(member, before, after):
 
 @tree.command(description="Voice-Schutz aktivieren")
 @app_commands.guild_only()
-@app_commands.default_permissions(administrator=True)
 async def protect(i: discord.Interaction, user: discord.Member):
     if not await authorized(i):
         return
@@ -47,7 +46,6 @@ async def protect(i: discord.Interaction, user: discord.Member):
 
 @tree.command(description="Voice-Schutz entfernen")
 @app_commands.guild_only()
-@app_commands.default_permissions(administrator=True)
 async def unprotect(i: discord.Interaction, user: discord.Member):
     if not await authorized(i):
         return
@@ -56,7 +54,6 @@ async def unprotect(i: discord.Interaction, user: discord.Member):
 
 @tree.command(name="protected", description="Geschützte Mitglieder anzeigen")
 @app_commands.guild_only()
-@app_commands.default_permissions(administrator=True)
 async def protected_list(i: discord.Interaction):
     if not await authorized(i):
         return
